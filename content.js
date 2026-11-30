@@ -1,0 +1,179 @@
+// Isolated world: panel UI + storage (chrome.storage.local, shared by CVAT Local & Online).
+(() => {
+  const TAG = 'cvat-cuboid-helper';
+  const r = (a, b) => [a, b];
+  const DEFAULT_TYPES = [
+    { name: 'Sedan, hatchback', cls: 'Car', L: r(3.8, 5.0), W: r(1.7, 1.9), H: r(1.4, 1.6) },
+    { name: 'SUV, minivan, van chở người', cls: 'Car', L: r(4.4, 5.3), W: r(1.8, 2.1), H: r(1.65, 2.1) },
+    { name: 'Bán tải', cls: 'Truck', L: r(5.2, 6.2), W: r(1.85, 2.1), H: r(1.8, 2.0) },
+    { name: 'Xe tải hộp, xe tải nhẹ', cls: 'Truck', L: r(5.5, 9.0), W: r(2.0, 2.55), H: r(2.4, 3.5) },
+    { name: 'Xe tải nặng, đầu kéo', cls: 'Truck', L: r(6.0, 12.0), W: r(2.4, 2.6), H: r(3.0, 4.0) },
+    { name: 'Rơ-moóc sau đầu kéo', cls: 'Trailer', L: r(8.0, 16.0), W: r(2.5, 2.6), H: r(3.5, 4.1) },
+    { name: 'Rơ-moóc nhỏ (sau xe con)', cls: 'Trailer', L: r(2.0, 5.0), W: r(1.5, 2.2), H: r(0.8, 2.5) },
+    { name: 'Xe buýt thường', cls: 'Bus', L: r(10.0, 12.5), W: r(2.5, 2.6), H: r(3.0, 3.5) },
+    { name: 'Xe buýt nối toa', cls: 'Bus', L: r(17.0, 18.5), W: r(2.5, 2.6), H: r(3.0, 3.4) },
+    { name: 'Máy xúc, cần cẩu, xe lu', cls: 'Construction_vehicle', L: r(4.0, 12.0), W: r(2.0, 3.2), H: r(2.5, 4.0) },
+    { name: 'Người lớn', cls: 'Pedestrian', L: r(0.4, 0.9), W: r(0.5, 0.9), H: r(1.5, 1.95) },
+    { name: 'Trẻ em', cls: 'Pedestrian', L: r(0.3, 0.6), W: r(0.3, 0.6), H: r(0.9, 1.4) },
+    { name: 'Xe đạp có người', cls: 'Two_wheels', L: r(1.6, 1.9), W: r(0.5, 0.7), H: r(1.6, 1.9) },
+    { name: 'Xe máy có người', cls: 'Two_wheels', L: r(1.8, 2.3), W: r(0.7, 0.95), H: r(1.4, 1.8) },
+    { name: 'Xe máy / xe đạp dựng', cls: 'Two_wheels', L: r(1.6, 2.2), W: r(0.5, 0.9), H: r(1.0, 1.3) },
+    { name: 'Rào bê tông, rào nước', cls: 'Barrier', L: r(1.0, 3.0), W: r(0.4, 0.7), H: r(0.8, 1.1) },
+  ];
+
+  const S = { types: DEFAULT_TYPES, sel: 0, tol: 0.15, auto: true, swap: false, groundZ: 0, jobID: null, active: null, pending: null };
+  const mid = (x) => +((x[0] + x[1]) / 2).toFixed(2);
+  const fmt = (x) => (typeof x === 'number' ? x.toFixed(2) : '–');
+  const halfZ = (p) => {
+    const [rx, ry, rz, sx, sy, sz] = p.slice(3, 9);
+    const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz);
+    return (Math.abs(b * f - a * e * d) * sx + Math.abs(b * e + a * f * d) * sy + Math.abs(a * c) * sz) / 2;
+  };
+  const dims = (p) => (S.swap ? { L: p[7], W: p[6], H: p[8] } : { L: p[6], W: p[7], H: p[8] });
+  const sizeOf = (t) => (S.swap ? [mid(t.W), mid(t.L), mid(t.H)] : [mid(t.L), mid(t.W), mid(t.H)]);
+
+  // ---------- storage ----------
+  const store = chrome.storage.local;
+  const persist = () => store.set({ types: S.types, sel: S.sel, tol: S.tol, auto: S.auto, swap: S.swap });
+  const groundKey = () => `ground:${location.host}:${S.jobID}`;
+
+  // ---------- UI ----------
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;display:none';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+  <style>
+    *{box-sizing:border-box;font:12px/1.4 system-ui,sans-serif}
+    .p{width:310px;max-height:82vh;overflow:auto;background:#1e2227;color:#e6e6e6;border:1px solid #3a4048;border-radius:8px;box-shadow:0 6px 24px #0008}
+    .h{padding:6px 10px;background:#2b3138;cursor:move;display:flex;justify-content:space-between;font-weight:600;position:sticky;top:0}
+    .b{padding:10px;display:flex;flex-direction:column;gap:8px}
+    select,input,textarea,button{background:#11151a;color:#e6e6e6;border:1px solid #3a4048;border-radius:4px;padding:4px 6px;width:100%}
+    button{cursor:pointer;background:#2f6feb;border:0}button.s{background:#3a4048}
+    table{width:100%;border-collapse:collapse}td{padding:2px 4px;border-bottom:1px solid #2b3138}
+    .ok{color:#4cd964}.bad{color:#ff6b6b}.warn{color:#ffcc00}.m{color:#9aa4ad}
+    .r{display:flex;gap:6px;align-items:center}.r>*{flex:1}.r label{display:flex;gap:4px;align-items:center}.r input[type=checkbox]{width:auto}
+    h4{margin:2px 0;color:#9aa4ad;font-weight:600;text-transform:uppercase;font-size:10px}
+    textarea{height:110px;font-family:monospace;font-size:11px}
+  </style>
+  <div class="p"><div class="h" id="hd"><span>3D Cuboid Helper</span><span id="tg" style="cursor:pointer">–</span></div>
+  <div class="b" id="body">
+    <h4>1 · Object type</h4>
+    <select id="type"></select>
+    <table id="sz"></table>
+    <div class="r"><label><input type="checkbox" id="auto">Auto-apply on new box</label><label><input type="checkbox" id="swap">Length = Y axis</label></div>
+    <button id="apply">Apply size to selected box</button>
+    <h4>2 · Selected box</h4>
+    <div id="box" class="m">Select a cuboid in CVAT…</div>
+    <div class="r"><span>Ground Z (m)</span><input id="gz" type="number" step="0.01"><span>Tol (m)</span><input id="tol" type="number" step="0.01"></div>
+    <div class="r"><button class="s" id="setg">Ground = box bottom</button><button class="s" id="snap">Snap box to ground</button></div>
+    <div id="msg" class="m"></div>
+    <details><summary class="m">Manage object types</summary>
+      <textarea id="json"></textarea>
+      <div class="r"><button class="s" id="save">Save JSON</button><button class="s" id="reset">Reset default</button></div>
+      <button class="s" id="addbox" style="margin-top:6px">Add type from selected box (±10%)</button>
+    </details>
+  </div></div>`;
+  document.documentElement.appendChild(host);
+  const $ = (id) => root.getElementById(id);
+  const say = (t, c = 'm') => { $('msg').className = c; $('msg').textContent = t; };
+
+  function renderType() {
+    const t = S.types[S.sel];
+    $('sz').innerHTML = t
+      ? `<tr><td>CVAT class</td><td colspan=2><b>${t.cls}</b></td></tr>` +
+        ['L', 'W', 'H'].map((k, i) => `<tr><td>${['Length', 'Width', 'Height'][i]}</td><td>${t[k][0]} – ${t[k][1]} m</td><td class="m">default ${mid(t[k])}</td></tr>`).join('')
+      : '';
+  }
+  function renderOptions() {
+    const sel = $('type'); sel.textContent = '';
+    S.types.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${t.name} (${t.cls})`; sel.appendChild(o); });
+    sel.value = S.sel; renderType();
+    $('json').value = JSON.stringify(S.types, null, 1);
+  }
+  function renderBox() {
+    const a = S.active, t = S.types[S.sel];
+    if (!a) { $('box').className = 'm'; $('box').textContent = 'Select a cuboid in CVAT…'; return; }
+    const p = a.points, d = dims(p), bottom = p[2] - halfZ(p), dist = bottom - S.groundZ;
+    const state = Math.abs(dist) <= S.tol ? ['On ground', 'ok'] : dist > 0 ? ['FLOATING', 'bad'] : ['BELOW ground', 'warn'];
+    const chk = (v, rg) => (!rg ? '' : v >= rg[0] - 0.005 && v <= rg[1] + 0.005 ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>');
+    $('box').className = '';
+    $('box').innerHTML = `<table>
+      <tr><td>Label</td><td colspan=2>${a.label || '?'}${t && a.label && a.label.toLowerCase() !== t.cls.toLowerCase() ? ' <span class="warn">≠ ' + t.cls + '</span>' : ''}</td></tr>
+      <tr><td>Length</td><td>${fmt(d.L)} m</td><td>${t ? chk(d.L, t.L) : ''}</td></tr>
+      <tr><td>Width</td><td>${fmt(d.W)} m</td><td>${t ? chk(d.W, t.W) : ''}</td></tr>
+      <tr><td>Height</td><td>${fmt(d.H)} m</td><td>${t ? chk(d.H, t.H) : ''}</td></tr>
+      <tr><td>Center Z</td><td colspan=2>${fmt(p[2])} m</td></tr>
+      <tr><td>Bottom Z</td><td colspan=2>${fmt(bottom)} m</td></tr>
+      <tr><td><b>Gap to ground</b></td><td colspan=2><b class="${state[1]}">${fmt(dist)} m · ${state[0]}</b></td></tr></table>`;
+  }
+
+  // ---------- bridge ----------
+  const send = (d) => window.postMessage({ target: TAG, ...d }, '*');
+  window.addEventListener('message', async (e) => {
+    const d = e.data;
+    if (e.source !== window || !d || d.source !== TAG) return;
+    if (d.type === 'ready' || d.type === 'state') {
+      host.style.display = 'block';
+      if (d.type === 'state') {
+        if (d.jobID !== S.jobID) {
+          S.jobID = d.jobID;
+          const k = groundKey(); const v = (await store.get(k))[k];
+          S.groundZ = typeof v === 'number' ? v : 0; $('gz').value = S.groundZ;
+        }
+        S.active = d.active; renderBox();
+        if (S.auto && d.newIds && d.newIds.length && S.types[S.sel]) {
+          d.newIds.forEach((id) => send({ op: 'apply', clientID: id, size: sizeOf(S.types[S.sel]) }));
+          say(`New box → size of "${S.types[S.sel].name}" applied.`, 'ok');
+        }
+      }
+    }
+    if (d.type === 'applied') say(d.ok ? 'Applied.' : `Failed: ${d.error}. Try changing frame to refresh.`, d.ok ? 'ok' : 'bad');
+  });
+
+  // ---------- events ----------
+  $('type').onchange = (e) => { S.sel = +e.target.value; renderType(); renderBox(); persist(); };
+  $('auto').onchange = (e) => { S.auto = e.target.checked; persist(); };
+  $('swap').onchange = (e) => { S.swap = e.target.checked; renderBox(); persist(); };
+  $('tol').onchange = (e) => { S.tol = +e.target.value || 0.15; renderBox(); persist(); };
+  $('gz').onchange = (e) => { S.groundZ = +e.target.value || 0; store.set({ [groundKey()]: S.groundZ }); renderBox(); };
+  $('apply').onclick = () => S.active && S.types[S.sel] ? send({ op: 'apply', clientID: S.active.clientID, size: sizeOf(S.types[S.sel]) }) : say('Select a box and a type first.', 'warn');
+  $('setg').onclick = () => {
+    if (!S.active) return say('Select a box first.', 'warn');
+    S.groundZ = +(S.active.points[2] - halfZ(S.active.points)).toFixed(3); $('gz').value = S.groundZ;
+    store.set({ [groundKey()]: S.groundZ }); renderBox(); say('Ground set from box bottom.', 'ok');
+  };
+  $('snap').onclick = () => S.active ? send({ op: 'apply', clientID: S.active.clientID, bottomTo: S.groundZ }) : say('Select a box first.', 'warn');
+  $('save').onclick = () => {
+    try {
+      const j = JSON.parse($('json').value);
+      if (!Array.isArray(j) || !j.every((t) => t.name && t.cls && t.L && t.W && t.H)) throw new Error('need [{name,cls,L:[a,b],W:[a,b],H:[a,b]}]');
+      S.types = j; S.sel = 0; persist(); renderOptions(); say('Saved.', 'ok');
+    } catch (err) { say('Invalid JSON: ' + err.message, 'bad'); }
+  };
+  $('reset').onclick = () => { S.types = DEFAULT_TYPES; S.sel = 0; persist(); renderOptions(); say('Defaults restored.'); };
+  $('addbox').onclick = () => {
+    if (!S.active) return say('Select a box first.', 'warn');
+    const name = prompt('Type name?'); if (!name) return;
+    const d = { L: S.active.points[6], W: S.active.points[7], H: S.active.points[8] };
+    const rg = (v) => [+(v * 0.9).toFixed(2), +(v * 1.1).toFixed(2)];
+    S.types.push({ name, cls: S.active.label || 'Unknown', L: rg(d.L), W: rg(d.W), H: rg(d.H) });
+    S.sel = S.types.length - 1; persist(); renderOptions(); say('Type added.', 'ok');
+  };
+  let open = true;
+  $('tg').onclick = () => { open = !open; $('body').style.display = open ? '' : 'none'; $('tg').textContent = open ? '–' : '+'; };
+  $('hd').onmousedown = (e) => { // drag
+    if (e.target.id === 'tg') return;
+    const sx = e.clientX, sy = e.clientY, b = host.getBoundingClientRect();
+    const mv = (m) => { host.style.left = b.left + m.clientX - sx + 'px'; host.style.top = b.top + m.clientY - sy + 'px'; host.style.right = host.style.bottom = 'auto'; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  };
+
+  store.get(['types', 'sel', 'tol', 'auto', 'swap']).then((v) => {
+    if (Array.isArray(v.types) && v.types.length) S.types = v.types;
+    S.sel = Math.min(v.sel || 0, S.types.length - 1);
+    S.tol = v.tol || 0.15; S.auto = v.auto !== false; S.swap = !!v.swap;
+    $('auto').checked = S.auto; $('swap').checked = S.swap; $('tol').value = S.tol;
+    renderOptions(); send({ op: 'request' });
+  });
+})();

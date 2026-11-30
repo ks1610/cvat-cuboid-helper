@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "CVAT 3D Cuboid Helper",
+  "version": "0.1.0",
+  "description": "Real-world size presets and ground-distance check for CVAT 3D cuboids.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://app.cvat.ai/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://app.cvat.ai/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
