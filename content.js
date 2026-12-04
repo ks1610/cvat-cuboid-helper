@@ -3,27 +3,33 @@
   const TAG = 'cvat-cuboid-helper';
   const r = (a, b) => [a, b];
   const DEFAULT_TYPES = [
-    { name: 'Sedan, hatchback', cls: 'Car', L: r(3.8, 5.0), W: r(1.7, 1.9), H: r(1.4, 1.6) },
-    { name: 'SUV, minivan, van chở người', cls: 'Car', L: r(4.4, 5.3), W: r(1.8, 2.1), H: r(1.65, 2.1) },
-    { name: 'Bán tải', cls: 'Truck', L: r(5.2, 6.2), W: r(1.85, 2.1), H: r(1.8, 2.0) },
-    { name: 'Xe tải hộp, xe tải nhẹ', cls: 'Truck', L: r(5.5, 9.0), W: r(2.0, 2.55), H: r(2.4, 3.5) },
-    { name: 'Xe tải nặng, đầu kéo', cls: 'Truck', L: r(6.0, 12.0), W: r(2.4, 2.6), H: r(3.0, 4.0) },
-    { name: 'Rơ-moóc sau đầu kéo', cls: 'Trailer', L: r(8.0, 16.0), W: r(2.5, 2.6), H: r(3.5, 4.1) },
-    { name: 'Rơ-moóc nhỏ (sau xe con)', cls: 'Trailer', L: r(2.0, 5.0), W: r(1.5, 2.2), H: r(0.8, 2.5) },
-    { name: 'Xe buýt thường', cls: 'Bus', L: r(10.0, 12.5), W: r(2.5, 2.6), H: r(3.0, 3.5) },
-    { name: 'Xe buýt nối toa', cls: 'Bus', L: r(17.0, 18.5), W: r(2.5, 2.6), H: r(3.0, 3.4) },
-    { name: 'Máy xúc, cần cẩu, xe lu', cls: 'Construction_vehicle', L: r(4.0, 12.0), W: r(2.0, 3.2), H: r(2.5, 4.0) },
-    { name: 'Người lớn', cls: 'Pedestrian', L: r(0.4, 0.9), W: r(0.5, 0.9), H: r(1.5, 1.95) },
-    { name: 'Trẻ em', cls: 'Pedestrian', L: r(0.3, 0.6), W: r(0.3, 0.6), H: r(0.9, 1.4) },
-    { name: 'Xe đạp có người', cls: 'Two_wheels', L: r(1.6, 1.9), W: r(0.5, 0.7), H: r(1.6, 1.9) },
-    { name: 'Xe máy có người', cls: 'Two_wheels', L: r(1.8, 2.3), W: r(0.7, 0.95), H: r(1.4, 1.8) },
-    { name: 'Xe máy / xe đạp dựng', cls: 'Two_wheels', L: r(1.6, 2.2), W: r(0.5, 0.9), H: r(1.0, 1.3) },
-    { name: 'Rào bê tông, rào nước', cls: 'Barrier', L: r(1.0, 3.0), W: r(0.4, 0.7), H: r(0.8, 1.1) },
+    { "name": "Sedan, hatchback", "cls": "car", "L": [3.8, 5.0], "W": [1.70, 1.90], "H": [1.40, 1.60] },
+    { "name": "SUV, minivan, van chở người", "cls": "car", "L": [4.4, 5.3], "W": [1.80, 2.10], "H": [1.65, 2.10] },
+    { "name": "Bán tải", "cls": "truck", "L": [5.2, 6.2], "W": [1.85, 2.10], "H": [1.80, 2.00] },
+    { "name": "Xe tải hộp, tải nhẹ", "cls": "truck", "L": [5.5, 9.0], "W": [2.00, 2.55], "H": [2.40, 3.50] },
+    { "name": "Xe tải nặng, đầu kéo", "cls": "truck", "L": [6.0, 12.0], "W": [2.40, 2.60], "H": [3.00, 4.00] },
+    { "name": "Rơ-moóc sau đầu kéo", "cls": "trailer", "L": [8.0, 16.0], "W": [2.50, 2.60], "H": [3.50, 4.10] },
+    { "name": "Rơ-moóc nhỏ", "cls": "trailer", "L": [2.0, 5.0], "W": [1.50, 2.20], "H": [0.80, 2.50] },
+    { "name": "Xe buýt thường", "cls": "bus", "L": [10.0, 12.5], "W": [2.50, 2.60], "H": [3.00, 3.50] },
+    { "name": "Xe buýt nối toa", "cls": "bus", "L": [17.0, 18.5], "W": [2.50, 2.60], "H": [3.00, 3.40] },
+    { "name": "Máy xúc, cần cẩu, xe lu", "cls": "construction_vehicle", "L": [4.0, 12.0], "W": [2.00, 3.20], "H": [2.50, 4.00] },
+    { "name": "Người lớn", "cls": "pedestrian", "L": [0.4, 0.9], "W": [0.5, 0.9], "H": [1.50, 1.95] },
+    { "name": "Trẻ em", "cls": "pedestrian", "L": [0.3, 0.6], "W": [0.3, 0.6], "H": [0.90, 1.40] },
+    { "name": "Xe máy có người", "cls": "motorcycle", "L": [1.8, 2.3], "W": [0.70, 0.95], "H": [1.40, 1.80] },
+    { "name": "Xe đạp có người", "cls": "bicycle", "L": [1.6, 1.9], "W": [0.50, 0.70], "H": [1.60, 1.90] },
+    { "name": "Xe máy, xe đạp dựng", "cls": "motorcycle / bicycle", "L": [1.6, 2.2], "W": [0.50, 0.90], "H": [1.00, 1.30] },
+    { "name": "Rào bê tông, rào nước", "cls": "barrier", "L": [1.0, 3.0], "W": [0.40, 0.70], "H": [0.80, 1.10] }
   ];
 
-  const S = { types: DEFAULT_TYPES, sel: 0, tol: 0.15, auto: true, swap: false, groundZ: 0, jobID: null, active: null, pending: null };
+  const S = { types: DEFAULT_TYPES, sel: 0, tol: 0.15, auto: true, swap: false, groundZ: 0, gmode: 'auto', gAuto: null, frame: null, jobID: null, active: null, pending: null };
   const mid = (x) => +((x[0] + x[1]) / 2).toFixed(2);
   const fmt = (x) => (typeof x === 'number' ? x.toFixed(2) : '–');
+  const effGround = () => {
+    const g = S.gAuto;
+    if (S.gmode === 'auto' && g && S.active && g.id === S.active.clientID && g.z !== null) return { z: g.z, src: `auto · ${g.n} pts` };
+    if (S.gmode === 'auto') return { z: S.groundZ, src: `manual (auto unavailable${g && g.err ? ': ' + g.err : ' yet'})`, warn: true };
+    return { z: S.groundZ, src: 'manual' };
+  };
   const halfZ = (p) => {
     const [rx, ry, rz, sx, sy, sz] = p.slice(3, 9);
     const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz);
@@ -34,7 +40,7 @@
 
   // ---------- storage ----------
   const store = chrome.storage.local;
-  const persist = () => store.set({ types: S.types, sel: S.sel, tol: S.tol, auto: S.auto, swap: S.swap });
+  const persist = () => store.set({ types: S.types, sel: S.sel, tol: S.tol, auto: S.auto, swap: S.swap, gmode: S.gmode });
   const groundKey = () => `ground:${location.host}:${S.jobID}`;
 
   // ---------- UI ----------
@@ -64,7 +70,8 @@
     <button id="apply">Apply size to selected box</button>
     <h4>2 · Selected box</h4>
     <div id="box" class="m">Select a cuboid in CVAT…</div>
-    <div class="r"><span>Ground Z (m)</span><input id="gz" type="number" step="0.01"><span>Tol (m)</span><input id="tol" type="number" step="0.01"></div>
+    <div class="r"><span>Ground</span><select id="gm"><option value="auto">Auto (point cloud)</option><option value="manual">Manual Z</option></select></div>
+    <div class="r"><span>Manual Z (m)</span><input id="gz" type="number" step="0.01"><span>Tol (m)</span><input id="tol" type="number" step="0.01"></div>
     <div class="r"><button class="s" id="setg">Ground = box bottom</button><button class="s" id="snap">Snap box to ground</button></div>
     <div id="msg" class="m"></div>
     <details><summary class="m">Manage object types</summary>
@@ -93,17 +100,18 @@
   function renderBox() {
     const a = S.active, t = S.types[S.sel];
     if (!a) { $('box').className = 'm'; $('box').textContent = 'Select a cuboid in CVAT…'; return; }
-    const p = a.points, d = dims(p), bottom = p[2] - halfZ(p), dist = bottom - S.groundZ;
+    const p = a.points, d = dims(p), bottom = p[2] - halfZ(p), G = effGround(), dist = bottom - G.z;
     const state = Math.abs(dist) <= S.tol ? ['On ground', 'ok'] : dist > 0 ? ['FLOATING', 'bad'] : ['BELOW ground', 'warn'];
     const chk = (v, rg) => (!rg ? '' : v >= rg[0] - 0.005 && v <= rg[1] + 0.005 ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>');
     $('box').className = '';
     $('box').innerHTML = `<table>
-      <tr><td>Label</td><td colspan=2>${a.label || '?'}${t && a.label && a.label.toLowerCase() !== t.cls.toLowerCase() ? ' <span class="warn">≠ ' + t.cls + '</span>' : ''}</td></tr>
+      <tr><td>Label</td><td colspan=2>${a.label || '?'}${t && a.label && !t.cls.toLowerCase().split('/').map((s) => s.trim()).includes(a.label.toLowerCase()) ? ' <span class="warn">≠ ' + t.cls + '</span>' : ''}</td></tr>
       <tr><td>Length</td><td>${fmt(d.L)} m</td><td>${t ? chk(d.L, t.L) : ''}</td></tr>
       <tr><td>Width</td><td>${fmt(d.W)} m</td><td>${t ? chk(d.W, t.W) : ''}</td></tr>
       <tr><td>Height</td><td>${fmt(d.H)} m</td><td>${t ? chk(d.H, t.H) : ''}</td></tr>
       <tr><td>Center Z</td><td colspan=2>${fmt(p[2])} m</td></tr>
       <tr><td>Bottom Z</td><td colspan=2>${fmt(bottom)} m</td></tr>
+      <tr><td>Ground Z</td><td colspan=2 class="${G.warn ? 'warn' : ''}">${fmt(G.z)} m <span class="m">${G.src}</span></td></tr>
       <tr><td><b>Gap to ground</b></td><td colspan=2><b class="${state[1]}">${fmt(dist)} m · ${state[0]}</b></td></tr></table>`;
   }
 
@@ -120,6 +128,7 @@
           const k = groundKey(); const v = (await store.get(k))[k];
           S.groundZ = typeof v === 'number' ? v : 0; $('gz').value = S.groundZ;
         }
+        if (d.frame !== S.frame) { S.frame = d.frame; S.gAuto = null; }
         S.active = d.active; renderBox();
         if (S.auto && d.newIds && d.newIds.length && S.types[S.sel]) {
           d.newIds.forEach((id) => send({ op: 'apply', clientID: id, size: sizeOf(S.types[S.sel]) }));
@@ -127,6 +136,7 @@
         }
       }
     }
+    if (d.type === 'ground') { S.gAuto = { id: d.clientID, z: d.z, n: d.n, err: d.err }; renderBox(); }
     if (d.type === 'applied') say(d.ok ? 'Applied.' : `Failed: ${d.error}. Try changing frame to refresh.`, d.ok ? 'ok' : 'bad');
   });
 
@@ -135,14 +145,15 @@
   $('auto').onchange = (e) => { S.auto = e.target.checked; persist(); };
   $('swap').onchange = (e) => { S.swap = e.target.checked; renderBox(); persist(); };
   $('tol').onchange = (e) => { S.tol = +e.target.value || 0.15; renderBox(); persist(); };
-  $('gz').onchange = (e) => { S.groundZ = +e.target.value || 0; store.set({ [groundKey()]: S.groundZ }); renderBox(); };
+  $('gm').onchange = (e) => { S.gmode = e.target.value; persist(); renderBox(); };
+  $('gz').onchange = (e) => { S.gmode = 'manual'; $('gm').value = 'manual'; persist(); S.groundZ = +e.target.value || 0; store.set({ [groundKey()]: S.groundZ }); renderBox(); };
   $('apply').onclick = () => S.active && S.types[S.sel] ? send({ op: 'apply', clientID: S.active.clientID, size: sizeOf(S.types[S.sel]) }) : say('Select a box and a type first.', 'warn');
   $('setg').onclick = () => {
     if (!S.active) return say('Select a box first.', 'warn');
-    S.groundZ = +(S.active.points[2] - halfZ(S.active.points)).toFixed(3); $('gz').value = S.groundZ;
+    S.groundZ = +(S.active.points[2] - halfZ(S.active.points)).toFixed(3); $('gz').value = S.groundZ; S.gmode = 'manual'; $('gm').value = 'manual'; persist();
     store.set({ [groundKey()]: S.groundZ }); renderBox(); say('Ground set from box bottom.', 'ok');
   };
-  $('snap').onclick = () => S.active ? send({ op: 'apply', clientID: S.active.clientID, bottomTo: S.groundZ }) : say('Select a box first.', 'warn');
+  $('snap').onclick = () => S.active ? send({ op: 'apply', clientID: S.active.clientID, bottomTo: effGround().z }) : say('Select a box first.', 'warn');
   $('save').onclick = () => {
     try {
       const j = JSON.parse($('json').value);
@@ -169,10 +180,10 @@
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   };
 
-  store.get(['types', 'sel', 'tol', 'auto', 'swap']).then((v) => {
+  store.get(['types', 'sel', 'tol', 'auto', 'swap', 'gmode']).then((v) => {
     if (Array.isArray(v.types) && v.types.length) S.types = v.types;
     S.sel = Math.min(v.sel || 0, S.types.length - 1);
-    S.tol = v.tol || 0.15; S.auto = v.auto !== false; S.swap = !!v.swap;
+    S.tol = v.tol || 0.15; S.auto = v.auto !== false; S.swap = !!v.swap; S.gmode = v.gmode || 'auto'; $('gm').value = S.gmode;
     $('auto').checked = S.auto; $('swap').checked = S.swap; $('tol').value = S.tol;
     renderOptions(); send({ op: 'request' });
   });
