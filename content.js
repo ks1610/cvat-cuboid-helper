@@ -100,6 +100,25 @@
     sel.value = S.sel; renderType();
     $('json').value = JSON.stringify(S.types, null, 1);
   }
+
+  // Select the first configured object type whose CVAT class matches the
+  // label on the currently selected Shape/Track cuboid.
+  function autoSelectTypeForLabel(label) {
+    if (!label) return false;
+    const normalized = String(label).trim().toLowerCase();
+    const index = S.types.findIndex((type) =>
+      String(type.cls || '').split('/').some((cls) => cls.trim().toLowerCase() === normalized)
+    );
+    if (index < 0) return false;
+    if (S.sel !== index) {
+      S.sel = index;
+      $('type').value = String(index);
+      renderType();
+      persist();
+      say(`Object type selected: "${S.types[index].name}" (label: ${label}).`, 'ok');
+    }
+    return true;
+  }
   function renderBox() {
     const a = S.active, t = S.types[S.sel];
     if (!a) { $('box').className = 'm'; $('box').textContent = 'Select a cuboid in CVAT…'; return; }
@@ -132,7 +151,9 @@
           S.groundZ = typeof v === 'number' ? v : 0; $('gz').value = S.groundZ;
         }
         if (d.frame !== S.frame) { S.frame = d.frame; S.gAuto = null; }
-        S.active = d.active; renderBox();
+        S.active = d.active;
+        if (S.active) autoSelectTypeForLabel(S.active.label);
+        renderBox();
         if (S.auto && d.newIds && d.newIds.length && S.types[S.sel]) {
           d.newIds.forEach((id) => send({ op: 'apply', clientID: id, size: sizeOf(S.types[S.sel]) }));
           say(`New box → size of "${S.types[S.sel].name}" applied.`, 'ok');
