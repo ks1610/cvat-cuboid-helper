@@ -45,13 +45,14 @@
 
   // ---------- UI ----------
   const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;display:none';
+  // Dock inside CVAT's right-hand Objects Sidebar.
+  host.style.cssText = 'position:relative;z-index:4;display:none;width:100%;flex:0 0 auto;padding:8px 6px 10px;';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
   <style>
     *{box-sizing:border-box;font:12px/1.4 system-ui,sans-serif}
-    .p{width:310px;max-height:82vh;overflow:auto;background:#1e2227;color:#e6e6e6;border:1px solid #3a4048;border-radius:8px;box-shadow:0 6px 24px #0008}
-    .h{padding:6px 10px;background:#2b3138;cursor:move;display:flex;justify-content:space-between;font-weight:600;position:sticky;top:0}
+    .p{width:100%;max-height:46vh;overflow:auto;background:#1e2227;color:#e6e6e6;border:1px solid #3a4048;border-radius:8px;box-shadow:0 3px 12px #0004}
+    .h{padding:6px 10px;background:#2b3138;cursor:default;display:flex;justify-content:space-between;font-weight:600;position:sticky;top:0;z-index:1}
     .b{padding:10px;display:flex;flex-direction:column;gap:8px}
     select,input,textarea,button{background:#11151a;color:#e6e6e6;border:1px solid #3a4048;border-radius:4px;padding:4px 6px;width:100%}
     button{cursor:pointer;background:#2f6feb;border:0}button.s{background:#3a4048}
@@ -63,6 +64,8 @@
   </style>
   <div class="p"><div class="h" id="hd"><span>3D Cuboid Helper</span><span id="tg" style="cursor:pointer">–</span></div>
   <div class="b" id="body">
+    <h4>Quick rotation · selected cuboid</h4>
+    <div class="r"><button id="rot90">Rotate 90° ↻</button><button id="rot180">Rotate 180°</button></div>
     <h4>1 · Object type</h4>
     <select id="type"></select>
     <table id="sz"></table>
@@ -121,7 +124,7 @@
     const d = e.data;
     if (e.source !== window || !d || d.source !== TAG) return;
     if (d.type === 'ready' || d.type === 'state') {
-      host.style.display = 'block';
+      mountInObjectsSidebar();
       if (d.type === 'state') {
         if (d.jobID !== S.jobID) {
           S.jobID = d.jobID;
@@ -138,7 +141,23 @@
     }
     if (d.type === 'ground') { S.gAuto = { id: d.clientID, z: d.z, n: d.n, err: d.err }; renderBox(); }
     if (d.type === 'applied') say(d.ok ? 'Applied.' : `Failed: ${d.error}. Try changing frame to refresh.`, d.ok ? 'ok' : 'bad');
+    if (d.type === 'rotated') say(d.ok ? `Rotated ${d.degrees}°.` : `Rotation failed: ${d.error}`, d.ok ? 'ok' : 'bad');
   });
+
+  // The sidebar is created by CVAT after this content script starts. Re-attach
+  // the docked panel whenever CVAT rebuilds its sidebar DOM.
+  function mountInObjectsSidebar() {
+    const sidebar = document.querySelector('.cvat-objects-sidebar > .ant-layout-sider-children');
+    if (!sidebar) { host.style.display = 'none'; return false; }
+    if (host.parentElement !== sidebar) sidebar.appendChild(host);
+    host.style.display = '';
+    return true;
+  }
+  const sidebarObserver = new MutationObserver(() => {
+    if (host.isConnected && host.parentElement?.classList.contains('ant-layout-sider-children')) return;
+    mountInObjectsSidebar();
+  });
+  sidebarObserver.observe(document.documentElement, { childList: true, subtree: true });
 
   // ---------- events ----------
   $('type').onchange = (e) => { S.sel = +e.target.value; renderType(); renderBox(); persist(); };
@@ -148,6 +167,8 @@
   $('gm').onchange = (e) => { S.gmode = e.target.value; persist(); renderBox(); };
   $('gz').onchange = (e) => { S.gmode = 'manual'; $('gm').value = 'manual'; persist(); S.groundZ = +e.target.value || 0; store.set({ [groundKey()]: S.groundZ }); renderBox(); };
   $('apply').onclick = () => S.active && S.types[S.sel] ? send({ op: 'apply', clientID: S.active.clientID, size: sizeOf(S.types[S.sel]) }) : say('Select a box and a type first.', 'warn');
+  $('rot90').onclick = () => S.active ? send({ op: 'rotate', clientID: S.active.clientID, delta: Math.PI / 2, degrees: 90 }) : say('Select a cuboid first.', 'warn');
+  $('rot180').onclick = () => S.active ? send({ op: 'rotate', clientID: S.active.clientID, delta: Math.PI, degrees: 180 }) : say('Select a cuboid first.', 'warn');
   $('setg').onclick = () => {
     if (!S.active) return say('Select a box first.', 'warn');
     S.groundZ = +(S.active.points[2] - halfZ(S.active.points)).toFixed(3); $('gz').value = S.groundZ; S.gmode = 'manual'; $('gm').value = 'manual'; persist();
@@ -172,13 +193,6 @@
   };
   let open = true;
   $('tg').onclick = () => { open = !open; $('body').style.display = open ? '' : 'none'; $('tg').textContent = open ? '–' : '+'; };
-  $('hd').onmousedown = (e) => { // drag
-    if (e.target.id === 'tg') return;
-    const sx = e.clientX, sy = e.clientY, b = host.getBoundingClientRect();
-    const mv = (m) => { host.style.left = b.left + m.clientX - sx + 'px'; host.style.top = b.top + m.clientY - sy + 'px'; host.style.right = host.style.bottom = 'auto'; };
-    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
-    addEventListener('mousemove', mv); addEventListener('mouseup', up);
-  };
 
   store.get(['types', 'sel', 'tol', 'auto', 'swap', 'gmode']).then((v) => {
     if (Array.isArray(v.types) && v.types.length) S.types = v.types;
