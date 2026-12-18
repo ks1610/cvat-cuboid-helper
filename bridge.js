@@ -165,6 +165,14 @@
     scheduleGround(active);
   }
 
+  async function refreshAnnotations(a) {
+    const job = a.job.instance, qp = a.job.queryParameters || {};
+    const frame = a.player.frame.number;
+    const states = await job.annotations.get(frame, qp.showAllInterpolationTracks || false, qp.filters || []);
+    let history; try { history = await job.actions.get(); } catch (e) {}
+    store.dispatch({ type: 'UPDATE_ANNOTATIONS_SUCCESS', payload: { states, history } });
+  }
+
   async function apply({ clientID, size, bottomTo }) {
     try {
       const a = store.getState().annotation;
@@ -175,15 +183,32 @@
       if (typeof bottomTo === 'number') p[2] = bottomTo + halfZ(p);
       st.points = p;
       await st.save();
-      // best-effort UI refresh (redux action shape may differ between CVAT versions)
-      const job = a.job.instance, qp = a.job.queryParameters || {};
-      const frame = a.player.frame.number;
-      const states = await job.annotations.get(frame, qp.showAllInterpolationTracks || false, qp.filters || []);
-      let history; try { history = await job.actions.get(); } catch (e) {}
-      store.dispatch({ type: 'UPDATE_ANNOTATIONS_SUCCESS', payload: { states, history } });
+      // Refresh CVAT's object list and selected-cuboid details.
+      await refreshAnnotations(a);
       post({ type: 'applied', ok: true });
     } catch (err) {
       post({ type: 'applied', ok: false, error: String(err && err.message || err) });
+    }
+  }
+
+  async function rotate({ clientID, delta, degrees }) {
+    try {
+      const a = store.getState().annotation;
+      const st = a.annotations.states.find((s) => s.clientID === clientID);
+      if (!st) throw new Error('box not found on this frame');
+      if (st.shapeType !== 'cuboid' || !st.points || st.points.length < 9) throw new Error('selected object is not a 3D cuboid');
+      if (!Number.isFinite(delta)) throw new Error('invalid rotation angle');
+      const p = Array.from(st.points);
+      const current = Number.isFinite(p[5]) ? p[5] : 0;
+      // CVAT stores Euler angles in radians; rz is the vertical-axis rotation.
+      // Preserve the cuboid center and dimensions.
+      p[5] = ((current + delta + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      st.points = p;
+      await st.save();
+      await refreshAnnotations(a);
+      post({ type: 'rotated', ok: true, degrees });
+    } catch (err) {
+      post({ type: 'rotated', ok: false, degrees, error: String(err && err.message || err) });
     }
   }
 
@@ -192,6 +217,7 @@
     if (e.source !== window || !d || d.target !== TAG) return;
     if (d.op === 'request') snapshot(true);
     if (d.op === 'apply') apply(d);
+    if (d.op === 'rotate') rotate(d);
   });
 
   const iv = setInterval(() => {
