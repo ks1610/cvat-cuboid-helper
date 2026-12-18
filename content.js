@@ -21,7 +21,7 @@
     { "name": "Rào bê tông, rào nước", "cls": "barrier", "L": [1.0, 3.0], "W": [0.40, 0.70], "H": [0.80, 1.10] }
   ];
 
-  const S = { types: DEFAULT_TYPES, sel: 0, tol: 0.15, auto: true, swap: false, groundZ: 0, gmode: 'auto', gAuto: null, frame: null, jobID: null, active: null, pending: null };
+  const S = { types: DEFAULT_TYPES, sel: 0, tol: 0.15, auto: true, swap: false, groundZ: 0, gmode: 'auto', gAuto: null, frame: null, jobID: null, active: null, pending: null, lastAutoApplyKey: null };
   const mid = (x) => +((x[0] + x[1]) / 2).toFixed(2);
   const fmt = (x) => (typeof x === 'number' ? x.toFixed(2) : '–');
   const effGround = () => {
@@ -152,7 +152,19 @@
         }
         if (d.frame !== S.frame) { S.frame = d.frame; S.gAuto = null; }
         S.active = d.active;
-        if (S.active) autoSelectTypeForLabel(S.active.label);
+        if (S.active) {
+          const matched = autoSelectTypeForLabel(S.active.label);
+          const applyKey = `${S.jobID}:${S.frame}:${S.active.clientID}:${S.active.label || ''}:${S.sel}`;
+          // Apply the selected type's default dimensions once when a different
+          // cuboid/label/type becomes active. Avoid repeated saves on Redux updates.
+          if (matched && applyKey !== S.lastAutoApplyKey && S.types[S.sel]) {
+            S.lastAutoApplyKey = applyKey;
+            send({ op: 'apply', clientID: S.active.clientID, size: sizeOf(S.types[S.sel]) });
+            say(`Selected "${S.types[S.sel].name}" → size applied to selected cuboid.`, 'ok');
+          }
+        } else {
+          S.lastAutoApplyKey = null;
+        }
         renderBox();
         if (S.auto && d.newIds && d.newIds.length && S.types[S.sel]) {
           d.newIds.forEach((id) => send({ op: 'apply', clientID: id, size: sizeOf(S.types[S.sel]) }));
